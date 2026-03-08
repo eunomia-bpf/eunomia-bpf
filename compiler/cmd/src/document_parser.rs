@@ -228,16 +228,10 @@ pub fn parse_source_documents(
     source_path: &str,
     bpf_skel_json: Value,
 ) -> Result<Value> {
-    let source_path = Path::new(source_path);
-    let canonic_source_path = source_path.canonicalize().with_context(|| {
-        anyhow!(
-            "Failed to canonicalize source path: {}",
-            source_path.display()
-        )
-    })?;
-
     with_clang(|clang| {
         let index = Index::new(clang, false, true);
+        let _source_path = Path::new(source_path);
+        let canonic_source_path = _source_path.canonicalize().unwrap();
         let tu = parse_source_files(&index, args, &canonic_source_path)?;
 
         // Get the entities in this translation unit
@@ -259,7 +253,8 @@ pub fn parse_source_documents(
 
         // resolve comments for section data and functions, maps
         // find the entity with the same name as the names in the json skeleton
-        resolve_bpf_skel_entities(&entities, bpf_skel_json)
+        let new_skel_json = resolve_bpf_skel_entities(&entities, bpf_skel_json)?;
+        Ok(new_skel_json)
     })
 }
 
