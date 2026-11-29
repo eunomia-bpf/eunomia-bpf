@@ -100,10 +100,16 @@ impl OutputArtifactSourceSnapshot {
 }
 
 impl OutputArtifactBuildSignature {
+    /// Options that change what a build writes, not what it compiles.
+    ///
+    /// `--wasm-header` compiles the same object from the same inputs and only
+    /// adds `ewasm-skel.h`, so a package pass followed by a wasm-header pass
+    /// over one source is a single build, not two: the second pass rewrites the
+    /// identical `.bpf.o`, skeleton and package and then adds the header. It is
+    /// kept in the serialized signature so markers written with it still parse.
     fn matches_package_lineage(&self, other: &Self) -> bool {
         self.header_only == other.header_only
             && self.export_event_header == other.export_event_header
-            && self.wasm_header == other.wasm_header
             && self.btfgen == other.btfgen
             && self.btfhub_archive == other.btfhub_archive
             && self.generate_package == other.generate_package
@@ -1071,11 +1077,22 @@ fn normalize_output_artifact_tool_identity_path_with_path_env(
 
 fn build_output_artifact_source_snapshot(args: &Options) -> Result<OutputArtifactSourceSnapshot> {
     let dependency_paths = collect_output_artifact_source_dependency_paths(args)?;
+    let workspace_directory = fs::canonicalize(args.get_workspace_directory())
+        .unwrap_or_else(|_| args.get_workspace_directory().to_path_buf());
     let mut hasher = Sha256::new();
-    hasher.update(b"output-artifact-source-snapshot-v1\0");
+    hasher.update(b"output-artifact-source-snapshot-v2\0");
 
     for dependency_path in dependency_paths {
-        hasher.update(dependency_path.as_bytes());
+        // The bundled workspace (bpftool, bpf headers, vmlinux.h) is unpacked
+        // into a fresh temporary directory for every invocation, so its
+        // absolute paths differ between two runs over the same sources. Hash it
+        // relative to the workspace so that rebuilding unchanged sources keeps
+        // one identity.
+        let identity = match Path::new(&dependency_path).strip_prefix(&workspace_directory) {
+            Ok(relative_path) => format!("@workspace/{}", relative_path.to_string_lossy()),
+            Err(_) => dependency_path.clone(),
+        };
+        hasher.update(identity.as_bytes());
         hasher.update(b"\0");
         hash_output_artifact_source_input(&mut hasher, &dependency_path)?;
         hasher.update(b"\0");
