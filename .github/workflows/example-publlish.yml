@@ -18,6 +18,11 @@ jobs:
       id-token: write
     steps:
       - name: Install git and basic tools
+        # The runner container has no tty, so debconf falls back to its
+        # Teletype frontend and a package that asks a question (tzdata pulls
+        # one in below) blocks the job until the six-hour cap.
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
           apt-get install -y git sudo rsync
@@ -30,6 +35,8 @@ jobs:
           git config --global --add safe.directory '*'
 
       - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
           apt-get update
           apt-get install -y \
