@@ -9,11 +9,11 @@ use std::result::Result::Ok;
 
 use crate::config::get_bpf_compile_args;
 use crate::config::Options;
+use crate::libclang::with_clang;
 use anyhow::anyhow;
 use anyhow::Context;
 use anyhow::Result;
 use clang::documentation::CommentChild;
-use clang::Clang;
 use clang::Entity;
 use clang::EntityKind;
 use clang::Index;
@@ -228,48 +228,44 @@ pub fn parse_source_documents(
     source_path: &str,
     bpf_skel_json: Value,
 ) -> Result<Value> {
-    // Acquire an instance of `Clang`
-    let clang = match Clang::new() {
-        Ok(clang) => clang,
-        Err(e) => {
-            return Err(anyhow!("Failed to create Clang instance: {}", e));
-        }
-    };
-    // Create a new `Index`
-    let index = Index::new(&clang, false, true);
-    let _source_path = Path::new(source_path);
-    let canonic_source_path = _source_path.canonicalize().unwrap();
-    let tu = parse_source_files(&index, args, &canonic_source_path)?;
+    let source_path = Path::new(source_path);
+    let canonic_source_path = source_path.canonicalize().with_context(|| {
+        anyhow!(
+            "Failed to canonicalize source path: {}",
+            source_path.display()
+        )
+    })?;
 
-    // Get the entities in this translation unit
-    let entities = tu
-        .get_entity()
-        .get_children()
-        .into_iter()
-        .filter(|e| {
-            if let Some(location) = e.get_location() {
-                if let Some(file) = location.get_file_location().file {
-                    if file.get_path() == canonic_source_path {
-                        return true;
+    with_clang(|clang| {
+        let index = Index::new(clang, false, true);
+        let tu = parse_source_files(&index, args, &canonic_source_path)?;
+
+        // Get the entities in this translation unit
+        let entities = tu
+            .get_entity()
+            .get_children()
+            .into_iter()
+            .filter(|e| {
+                if let Some(location) = e.get_location() {
+                    if let Some(file) = location.get_file_location().file {
+                        if file.get_path() == canonic_source_path {
+                            return true;
+                        }
                     }
                 }
-            }
-            false
-        })
-        .collect::<Vec<_>>();
+                false
+            })
+            .collect::<Vec<_>>();
 
-    // resolve comments for section data and functions, maps
-    // find the entity with the same name as the names in the json skeleton
-    let new_skel_json = resolve_bpf_skel_entities(&entities, bpf_skel_json)?;
-    Ok(new_skel_json)
+        // resolve comments for section data and functions, maps
+        // find the entity with the same name as the names in the json skeleton
+        resolve_bpf_skel_entities(&entities, bpf_skel_json)
+    })
 }
 
 #[cfg(test)]
 mod test {
-    use std::{
-        fs,
-        path::{Path, PathBuf},
-    };
+    use std::{fs, path::PathBuf};
 
     use serde_json::json;
     use tempfile::TempDir;
@@ -278,13 +274,13 @@ mod test {
 
     use super::parse_source_documents;
 
-    const TEMP_EUNOMIA_DIR: &str = "/tmp/eunomia";
-
     fn create_args() -> Options {
         let tmp_workspace = TempDir::new().unwrap();
         init_eunomia_workspace(&tmp_workspace).unwrap();
-        let tmp_dir = Path::new(TEMP_EUNOMIA_DIR);
-        let tmp_dir = tmp_dir.join("test_compile_bpf");
+        // Private to this call: tests run in parallel, and
+        // `bpf_compiler::tests::test_compile_bpf` removes the directory under
+        // `/tmp/eunomia` that these tests would otherwise share with it.
+        let tmp_dir = tmp_workspace.path().join("sources");
         fs::create_dir_all(&tmp_dir).unwrap();
         fs::write(
             tmp_dir.join("other_header.h"),
@@ -353,18 +349,8 @@ mod test {
                 }
             ],
             "maps":[], "progs":[]}),
-        );
-        let skel = match skel {
-            Ok(skel) => skel,
-            Err(e) => {
-                if e.to_string()
-                    != "Failed to create Clang instance: an instance of `Clang` already exists"
-                {
-                    panic!("failed to parse source documents: {}", e);
-                }
-                return;
-            }
-        };
+        )
+        .unwrap();
         let rodata = &skel["data_sections"][0];
         assert_eq!(rodata, &test_case_res);
     }
@@ -399,18 +385,8 @@ mod test {
                     "name": "handle_exit"
                 }
             ],"maps":[], "data_sections":[]}),
-        );
-        let skel = match skel {
-            Ok(skel) => skel,
-            Err(e) => {
-                if e.to_string()
-                    != "Failed to create Clang instance: an instance of `Clang` already exists"
-                {
-                    panic!("failed to parse source documents: {}", e);
-                }
-                return;
-            }
-        };
+        )
+        .unwrap();
         let handle_exec = &skel["progs"];
         assert_eq!(handle_exec, &test_case_res);
     }
@@ -432,18 +408,8 @@ mod test {
                     "name": "exec_start",
                 }
             ], "progs":[], "data_sections":[]}),
-        );
-        let skel = match skel {
-            Ok(skel) => skel,
-            Err(e) => {
-                if e.to_string()
-                    != "Failed to create Clang instance: an instance of `Clang` already exists"
-                {
-                    panic!("failed to parse source documents: {}", e);
-                }
-                return;
-            }
-        };
+        )
+        .unwrap();
         let exec_start = &skel["maps"][0];
         assert_eq!(exec_start, &test_case_res);
     }
@@ -452,5 +418,32 @@ mod test {
     fn test_parse_empty() {
         let args = create_args();
         let _ = parse_source_documents(&args, args.compile_opts.source_path.as_str(), json!({}));
+    }
+
+    /// libclang is loaded per thread, so parsing has to work on threads that
+    /// never loaded it, including several at once.
+    #[test]
+    fn test_parse_on_concurrent_threads() {
+        let threads = (0..4)
+            .map(|_| {
+                std::thread::spawn(|| {
+                    let args = create_args();
+                    parse_source_documents(
+                        &args,
+                        args.compile_opts.source_path.as_str(),
+                        json!({"progs": [{"name": "handle_exit"}], "maps": [], "data_sections": []}),
+                    )
+                    .unwrap()
+                })
+            })
+            .collect::<Vec<_>>();
+
+        for thread in threads {
+            let skel = thread.join().unwrap();
+            assert_eq!(
+                skel["progs"][0]["description"],
+                "called when a process ends"
+            );
+        }
     }
 }
