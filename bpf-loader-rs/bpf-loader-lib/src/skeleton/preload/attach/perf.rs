@@ -12,7 +12,7 @@ use log::debug;
 use perf_event_open_sys::{
     bindings::{
         perf_event_attr, perf_event_attr__bindgen_ty_1, PERF_COUNT_HW_CPU_CYCLES,
-        PERF_FLAG_FD_CLOEXEC, PERF_TYPE_HARDWARE,
+        PERF_COUNT_SW_CPU_CLOCK, PERF_FLAG_FD_CLOEXEC, PERF_TYPE_HARDWARE, PERF_TYPE_SOFTWARE,
     },
     perf_event_open,
 };
@@ -42,8 +42,22 @@ fn init_perf_monitor(freq: u64) -> Result<Vec<i32>> {
     let mut pefds = vec![];
     for cpu in cpus {
         // SAFETY: attrs is valid during the call
-        let pefd =
+        let mut pefd =
             unsafe { perf_event_open(&mut attrs, -1, cpu as i32, -1, PERF_FLAG_FD_CLOEXEC as u64) };
+        // Without a hardware PMU, as in many VMs, there is no cycle counter.
+        // Sample on the CPU clock instead, like `perf record` does.
+        if pefd < 0
+            && attrs.type_ == PERF_TYPE_HARDWARE
+            && std::io::Error::last_os_error().kind() == std::io::ErrorKind::NotFound
+        {
+            debug!("No hardware cycle counter, sampling on the software CPU clock");
+            attrs.type_ = PERF_TYPE_SOFTWARE;
+            attrs.config = PERF_COUNT_SW_CPU_CLOCK as u64;
+            // SAFETY: attrs is valid during the call
+            pefd = unsafe {
+                perf_event_open(&mut attrs, -1, cpu as i32, -1, PERF_FLAG_FD_CLOEXEC as u64)
+            };
+        }
         if pefd < 0 {
             let err = errno::errno();
             // Close the events already opened on the CPUs before this one.
