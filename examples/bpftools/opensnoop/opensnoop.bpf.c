@@ -54,6 +54,10 @@ static __always_inline bool trace_allowed(u32 tgid, u32 pid) {
     return true;
 }
 
+/* arm64 and riscv have no open(2), so the syscalls/sys_{enter,exit}_open
+ * tracepoints do not exist there and attaching to them fails.
+ */
+#if !defined(__TARGET_ARCH_arm64) && !defined(__TARGET_ARCH_riscv)
 SEC("tracepoint/syscalls/sys_enter_open")
 int tracepoint__syscalls__sys_enter_open(
     struct trace_event_raw_sys_enter* ctx) {
@@ -71,6 +75,7 @@ int tracepoint__syscalls__sys_enter_open(
     }
     return 0;
 }
+#endif
 
 SEC("tracepoint/syscalls/sys_enter_openat")
 int tracepoint__syscalls__sys_enter_openat(
@@ -120,10 +125,12 @@ cleanup:
     return 0;
 }
 
+#if !defined(__TARGET_ARCH_arm64) && !defined(__TARGET_ARCH_riscv)
 SEC("tracepoint/syscalls/sys_exit_open")
 int tracepoint__syscalls__sys_exit_open(struct trace_event_raw_sys_exit* ctx) {
     return trace_exit(ctx);
 }
+#endif
 
 SEC("tracepoint/syscalls/sys_exit_openat")
 int tracepoint__syscalls__sys_exit_openat(
