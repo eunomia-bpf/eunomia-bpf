@@ -17,11 +17,10 @@ use perf_event_open_sys::{
 
 use crate::meta::ProgMeta;
 
-use super::AttachLink;
+use super::{cpus::online_cpus, AttachLink};
 
 fn init_perf_monitor(freq: u64) -> Result<Vec<i32>> {
-    let nprocs =
-        libbpf_rs::num_possible_cpus().with_context(|| anyhow!("Failed to get processor count"))?;
+    let cpus = online_cpus()?;
 
     let mut attrs = perf_event_attr {
         size: std::mem::size_of::<perf_event_attr>() as u32,
@@ -39,7 +38,7 @@ fn init_perf_monitor(freq: u64) -> Result<Vec<i32>> {
     attrs.__bindgen_anon_1 = perf_event_attr__bindgen_ty_1 { sample_freq: freq };
 
     let mut pefds = vec![];
-    for cpu in 0..nprocs {
+    for cpu in cpus {
         // SAFETY: attrs is valid during the call
         let pefd =
             unsafe { perf_event_open(&mut attrs, -1, cpu as i32, -1, PERF_FLAG_FD_CLOEXEC as u64) };
@@ -71,4 +70,21 @@ pub(crate) fn attach_perf_event(
         ))
     }
     Ok(links)
+}
+
+#[cfg(test)]
+#[cfg(not(feature = "no-load-bpf-tests"))]
+mod tests {
+    use std::os::fd::{FromRawFd, OwnedFd};
+
+    use super::init_perf_monitor;
+
+    // Needs root, like the other tests that load programs.
+    #[test]
+    fn test_init_perf_monitor() {
+        for fd in init_perf_monitor(1).unwrap() {
+            // SAFETY: the fd was just opened and nothing else owns it
+            drop(unsafe { OwnedFd::from_raw_fd(fd) });
+        }
+    }
 }
