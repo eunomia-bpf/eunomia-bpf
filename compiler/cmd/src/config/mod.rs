@@ -290,7 +290,7 @@ pub fn get_bpftool_path(tmp_workspace: &TempDir) -> Result<PathBuf> {
     let f = std::fs::File::open(&bpftool)?;
     let metadata = f.metadata()?;
     let mut permissions = metadata.permissions();
-    permissions.set_mode(0o744);
+    permissions.set_mode(0o700);
     std::fs::set_permissions(&bpftool, permissions)?;
     Ok(bpftool)
 }
