@@ -12,11 +12,13 @@ use libbpf_rs::{
 };
 use log::{debug, error};
 
+pub(crate) mod cgroup;
 mod cpus;
 pub(crate) mod perf;
 pub(crate) mod tc;
 pub(crate) mod xdp;
 
+pub(crate) use cgroup::{attach_cgroup, is_cgroup_section};
 pub(crate) use perf::attach_perf_event;
 pub(crate) use tc::attach_tc;
 pub(crate) use xdp::attach_xdp;

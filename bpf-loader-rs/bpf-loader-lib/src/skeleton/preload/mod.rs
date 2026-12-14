@@ -11,7 +11,9 @@ use crate::{
     elf_container::ElfContainer,
     meta::{EunomiaObjectMeta, RunnerConfig},
     skeleton::preload::{
-        attach::{attach_perf_event, attach_tc, attach_xdp, AttachLink},
+        attach::{
+            attach_cgroup, attach_perf_event, attach_tc, attach_xdp, is_cgroup_section, AttachLink,
+        },
         section_loader::load_section_data_with_skel_value,
     },
 };
@@ -147,7 +149,9 @@ impl PreLoadBpfSkeleton {
             let bpf_prog = bpf_object
                 .prog_mut(&prog_meta.name)
                 .ok_or_else(|| anyhow!("Program named `{}` not found", prog_meta.name))?;
-            match bpf_prog.section() {
+            // Owned, so the cgroup arm below can borrow the program mutably
+            let section = bpf_prog.section().to_owned();
+            match section.as_str() {
                 "tc" => links.push(attach_tc(bpf_prog, prog_meta).with_context(|| {
                     anyhow!("Failed to attach tc program `{}`", prog_meta.name)
                 })?),
@@ -160,6 +164,11 @@ impl PreLoadBpfSkeleton {
                             anyhow!("Failed to attach perf event program `{}`", prog_meta.name)
                         })?;
                     links.append(&mut perf_links);
+                }
+                s if is_cgroup_section(s) => {
+                    links.push(attach_cgroup(bpf_prog, prog_meta).with_context(|| {
+                        anyhow!("Failed to attach cgroup program `{}`", prog_meta.name)
+                    })?)
                 }
                 s => bail!("Unsupported attach type: {}", s),
             }
