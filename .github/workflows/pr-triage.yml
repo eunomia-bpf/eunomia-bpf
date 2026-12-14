@@ -1,0 +1,56 @@
+name: PR triage
+
+# Labels pull requests by changed paths and welcomes first-time
+# contributors. It runs from the default branch after "PR context"
+# (pr-context.yml) finishes, never checks out pull request code, and treats
+# the recorded context as untrusted input.
+on:
+  workflow_run:
+    workflows: [PR context]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  triage:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: pr-context
+          path: pr
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Read the pull request context
+        id: pr
+        run: |
+          number=$(head -n1 pr/number)
+          action=$(head -n1 pr/action)
+          association=$(head -n1 pr/association)
+          [[ "$number" =~ ^[0-9]+$ ]] || { echo "invalid pull request number"; exit 1; }
+          [[ "$action" =~ ^[a-z_]+$ ]] || { echo "invalid action"; exit 1; }
+          [[ "$association" =~ ^[A-Z_]+$ ]] || { echo "invalid author association"; exit 1; }
+          {
+            echo "number=$number"
+            echo "action=$action"
+            echo "association=$association"
+          } >> "$GITHUB_OUTPUT"
+      - uses: actions/labeler@v6
+        with:
+          pr-number: ${{ steps.pr.outputs.number }}
+      - name: Welcome a first-time contributor
+        if: >-
+          steps.pr.outputs.action == 'opened' &&
+          (steps.pr.outputs.association == 'FIRST_TIME_CONTRIBUTOR' ||
+           steps.pr.outputs.association == 'FIRST_TIMER')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: >-
+          gh pr comment "$NUMBER" --repo "$GITHUB_REPOSITORY"
+          --body 'Thanks for your contribution! You are to making eunomia-bpf even better.'
