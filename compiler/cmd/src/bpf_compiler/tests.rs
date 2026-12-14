@@ -42,7 +42,7 @@ use super::{
     release_output_artifact_claim, set_output_artifact_claim_publish_barrier,
     set_output_artifact_claim_release_failure, set_output_artifact_cleanup_reservation_barrier,
     set_output_artifact_marker_publish_barrier, set_output_object_publish_barrier,
-    write_output_artifact_owner_marker, OutputArtifactInvocation,
+    skeleton_obj_name, write_output_artifact_owner_marker, OutputArtifactInvocation,
 };
 
 fn setup_tests(test_name: &str) -> (String, String, PathBuf) {
@@ -148,9 +148,23 @@ fn test_compile_bpf() {
         object_name: "test".to_string(),
     };
     compile_bpf(&args).unwrap();
+    // The skeleton is named after the output object `test.bpf.o`, not after
+    // the temporary file the object is compiled into.
+    let package: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(args.get_output_config_path()).unwrap()).unwrap();
+    assert_eq!(package["bpf_skel"]["obj_name"], "test_bpf");
     args.compile_opts.yaml = true;
     compile_bpf(&args).unwrap();
     fs::remove_dir_all(tmp_dir).unwrap();
+}
+
+#[test]
+fn test_skeleton_obj_name() {
+    assert_eq!(skeleton_obj_name("/out/client.bpf.o"), "client_bpf");
+    assert_eq!(skeleton_obj_name("my-prog.o"), "my_prog");
+    assert_eq!(skeleton_obj_name("noext"), "noext");
+    let long = format!("{}.bpf.o", "a".repeat(70));
+    assert_eq!(skeleton_obj_name(&long), "a".repeat(63));
 }
 
 #[test]
