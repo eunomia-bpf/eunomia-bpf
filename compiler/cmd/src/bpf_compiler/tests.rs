@@ -33,7 +33,7 @@ use super::{
     claim_output_artifact, claim_requested_output_artifacts,
     claim_requested_output_artifacts_for_invocation, create_output_artifact_tempdir,
     create_output_artifact_tempfile, create_output_object_tempfile,
-    ensure_output_artifact_can_be_written, get_output_artifact_claim_path,
+    ensure_output_artifact_can_be_written, get_bpf_skel_json, get_output_artifact_claim_path,
     get_output_artifact_cleanup_reservation_path,
     normalize_output_artifact_tool_identity_path_with_path_env, pack_object_in_config,
     publish_output_directory_artifact, publish_output_file_artifact,
@@ -1545,4 +1545,38 @@ fn test_claim_output_artifact_concurrent_fresh_claims_reject_other_source() {
         .unwrap();
     assert!(err.to_string().contains("belongs to a different source"));
     serde_json::from_str::<serde_json::Value>(&fs::read_to_string(marker_path).unwrap()).unwrap();
+}
+
+/// The builtin generator describes the same skeleton as the bundled bpftool,
+/// once both are read back as the loader reads a package.
+#[cfg(feature = "builtin-skeleton")]
+#[test]
+fn test_builtin_skeleton_matches_bpftool() {
+    use crate::config::SkeletonGenerator;
+    use bpf_loader_lib::meta::BpfSkeletonMeta;
+
+    let assets = path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../bpf-loader-rs/bpf-loader-lib/assets");
+    let output_dir = TempDir::new().unwrap();
+    let source_path = output_dir.path().join("client.bpf.c");
+    let mut args = create_pack_test_args_from_source_path(&output_dir, &source_path, false);
+    for object in [
+        "multiple_export_ringbuf/multiple.bpf.o",
+        "multiple_export_sample_map/multiple.bpf.o",
+        // Not `skeleton_meta/mixed.bpf.o`: for padding, bpftool prints
+        // `{"name":"__padding","size":7,"name":"ll1",...}`, a duplicate key
+        // the typed reader rejects. bpf-loader-lib's own tests compare that
+        // object with bpftool's output.
+        "profile_test/profile.bpf.o",
+    ] {
+        let object_path = assets.join(object);
+        let obj_name = skeleton_obj_name(&object_path);
+        let mut skels = vec![];
+        for generator in [SkeletonGenerator::Bpftool, SkeletonGenerator::Builtin] {
+            args.compile_opts.skeleton_generator = generator;
+            let json = get_bpf_skel_json(&object_path, &obj_name, &args).unwrap();
+            skels.push(serde_json::from_str::<BpfSkeletonMeta>(&json).unwrap());
+        }
+        assert_eq!(skels[0], skels[1], "{object}");
+    }
 }

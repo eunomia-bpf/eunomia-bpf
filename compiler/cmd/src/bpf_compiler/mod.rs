@@ -6,7 +6,7 @@
 use crate::bpf_compiler::standalone::{build_standalone_executable, render_standalone_source};
 use crate::config::{
     fetch_btfhub_repo, generate_tailored_btf, get_bpf_compile_args, get_bpftool_path,
-    options::current_unix_time_nanos, package_btfhub_tar, Options,
+    options::current_unix_time_nanos, package_btfhub_tar, Options, SkeletonGenerator,
 };
 use crate::document_parser::parse_source_documents;
 use crate::export_types::{add_unused_ptr_for_structs, find_all_export_structs};
@@ -753,6 +753,9 @@ fn get_bpf_skel_json(
     args: &Options,
 ) -> Result<String> {
     let object_path = object_path.as_ref();
+    if args.compile_opts.skeleton_generator == SkeletonGenerator::Builtin {
+        return get_builtin_bpf_skel_json(object_path, obj_name);
+    }
     let bpftool_bin = get_bpftool_path(&args.tmpdir)?;
     let mut command = std::process::Command::new(bpftool_bin);
     command
@@ -762,6 +765,21 @@ fn get_bpf_skel_json(
         .arg("-j");
     let output = handle_std_command_with_log!(command, "Failed to generate skeleton json");
     Ok(output)
+}
+
+/// get the skel as json object from bpf-loader-lib's generator
+#[cfg(feature = "builtin-skeleton")]
+fn get_builtin_bpf_skel_json(object_path: &Path, obj_name: &str) -> Result<String> {
+    let object = fs::read(object_path)
+        .with_context(|| anyhow!("Failed to read {}", object_path.display()))?;
+    let skel = bpf_loader_lib::meta::from_object::skeleton_meta_from_object(&object, obj_name)
+        .with_context(|| anyhow!("Failed to generate skeleton json"))?;
+    Ok(serde_json::to_string(&skel)?)
+}
+
+#[cfg(not(feature = "builtin-skeleton"))]
+fn get_builtin_bpf_skel_json(_object_path: &Path, _obj_name: &str) -> Result<String> {
+    bail!("`--skeleton-generator builtin` needs ecc built with the `builtin-skeleton` feature")
 }
 
 /// get the export typs as json object

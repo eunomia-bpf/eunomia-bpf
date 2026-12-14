@@ -4,7 +4,7 @@
 //! All rights reserved.
 //!
 use anyhow::{anyhow, bail, Context, Result};
-use clap::{ArgAction, Parser};
+use clap::{ArgAction, Parser, ValueEnum};
 use fs_extra::dir::CopyOptions;
 use log::debug;
 use rust_embed::RustEmbed;
@@ -100,9 +100,28 @@ pub struct CompileArgs {
 
     #[arg(long, default_value_t = format!("{}/btfhub-archive", get_eunomia_data_dir().unwrap().to_string_lossy()), help = "directory to save btfhub archive file")]
     pub btfhub_archive: String,
+
+    #[arg(
+        long,
+        value_enum,
+        default_value_t = SkeletonGenerator::Bpftool,
+        help = "how to generate the skeleton description (`bpf_skel`) of the object"
+    )]
+    pub skeleton_generator: SkeletonGenerator,
     /// parameters related to compilation
     #[clap(flatten)]
     pub parameters: CompileExtraArgs,
+}
+
+/// Generator of the `bpf_skel` part of the package
+#[derive(ValueEnum, Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub enum SkeletonGenerator {
+    /// `bpftool gen skeleton -j` from the bundled bpftool
+    #[default]
+    Bpftool,
+    /// bpf-loader-lib's generator, linked into ecc (needs the
+    /// `builtin-skeleton` cargo feature)
+    Builtin,
 }
 
 #[derive(Parser, Debug, Default, Clone)]
