@@ -718,12 +718,48 @@ fn publish_output_directory_artifact(
     )
 }
 
+/// The skeleton's `obj_name` for an object file, derived the way bpftool
+/// derives it from a file name: the base name without its `.o` suffix, every
+/// character other than `[A-Za-z0-9_]` replaced by `_`, at most 63 bytes.
+fn skeleton_obj_name(object_path: impl AsRef<Path>) -> String {
+    let file_name = object_path
+        .as_ref()
+        .file_name()
+        .map(|name| name.as_encoded_bytes().to_vec())
+        .unwrap_or_default();
+    let mut name = &file_name[..file_name.len().min(63)];
+    if let Some(stripped) = name.strip_suffix(b".o") {
+        name = stripped;
+    }
+    name.iter()
+        .map(|&b| {
+            if b.is_ascii_alphanumeric() {
+                b as char
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
 /// get the skel as json object
-fn get_bpf_skel_json(object_path: impl AsRef<Path>, args: &Options) -> Result<String> {
+///
+/// The object is compiled into a temporary file next to the output, so the
+/// skeleton name is passed explicitly; otherwise bpftool would derive it
+/// from the temporary file name.
+fn get_bpf_skel_json(
+    object_path: impl AsRef<Path>,
+    obj_name: &str,
+    args: &Options,
+) -> Result<String> {
     let object_path = object_path.as_ref();
     let bpftool_bin = get_bpftool_path(&args.tmpdir)?;
     let mut command = std::process::Command::new(bpftool_bin);
-    command.args(["gen", "skeleton"]).arg(object_path).arg("-j");
+    command
+        .args(["gen", "skeleton"])
+        .arg(object_path)
+        .args(["name", obj_name])
+        .arg("-j");
     let output = handle_std_command_with_log!(command, "Failed to generate skeleton json");
     Ok(output)
 }
@@ -777,7 +813,11 @@ fn do_compile(
     info!("Compiling bpf object...");
     claim_output_artifact_for_invocation(invocation, args, &output_bpf_object_path)?;
     compile_bpf_object(args, temp_source_file, &output_bpf_object_temp_path)?;
-    let bpf_skel_json = get_bpf_skel_json(&output_bpf_object_temp_path, args)?;
+    let bpf_skel_json = get_bpf_skel_json(
+        &output_bpf_object_temp_path,
+        &skeleton_obj_name(&output_bpf_object_path),
+        args,
+    )?;
     let bpf_skel = serde_json::from_str::<Value>(&bpf_skel_json)
         .with_context(|| anyhow!("Failed to parse json skeleton"))?;
     let bpf_skel_with_doc = parse_source_documents(args, &args.compile_opts.source_path, bpf_skel)
