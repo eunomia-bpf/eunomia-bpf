@@ -100,7 +100,8 @@ impl PreLoadBpfSkeleton {
             let mut buffer = if let Some(v) = self
                 .raw_elf
                 .borrow_elf()
-                .section_data_by_name(&section.name)
+                .section_by_name(&section.name)
+                .and_then(|v| v.data().ok())
             {
                 debug!("Using buffer from ELF");
                 v.to_vec()

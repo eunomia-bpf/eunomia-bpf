@@ -5,7 +5,7 @@
 //!
 
 use anyhow::{anyhow, Result};
-use object::ElfFile;
+use object::File as ElfFile;
 use ouroboros::self_referencing;
 /// A helper struct to solve the reference problem of ElfFile
 /// This struct contains the binary of the original elf file and the ElfFile struct

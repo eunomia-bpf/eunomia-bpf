@@ -195,7 +195,7 @@ pub(crate) fn load_section_data_with_skel_value(
 #[cfg(test)]
 mod tests {
     use btf::types::BtfType;
-    use object::Object;
+    use object::{Object, ObjectSection};
     use serde_json::json;
 
     use crate::{
@@ -216,7 +216,9 @@ mod tests {
         let mut rodata_bin = btf
             .borrow_elf_container()
             .borrow_elf()
-            .section_data_by_name(".rodata")
+            .section_by_name(".rodata")
+            .unwrap()
+            .data()
             .unwrap()
             .to_vec();
         load_section_data_with_skel_value(

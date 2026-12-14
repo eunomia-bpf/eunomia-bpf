@@ -51,6 +51,8 @@ pub(crate) fn dump_to_json(btf: &Btf, type_id: u32, data: &[u8]) -> Result<Value
         BtfType::Datasec(_) => bail!("Datasec is not supported"),
         BtfType::DeclTag(_) => bail!("DeclTag is not supported"),
         BtfType::TypeTag(_) => bail!("TypeTag is not supported"),
+        BtfType::Enum64(_) => bail!("Enum64 is not supported"),
+        BtfType::Unknown(_) => bail!("Unknown BTF kind is not supported"),
     }
 }
 
@@ -262,7 +264,7 @@ pub(crate) fn dump_float(ft: &BtfFloat, range: &[u8]) -> Result<Value> {
 mod tests {
     use crate::tests::{get_assets_dir, ExampleTestStruct};
     use btf::types::Btf;
-    use object::ElfFile;
+    use object::File as ElfFile;
     use serde::Deserialize;
 
     use super::dump_to_json;
@@ -273,7 +275,7 @@ mod tests {
         let elf = std::fs::read(assets_dir.join("simple_prog").join("simple_prog.bpf.o")).unwrap();
         let bin = std::fs::read(assets_dir.join("simple_prog").join("dumper_test.bin")).unwrap();
         let elf: ElfFile = ElfFile::parse(&elf[..]).unwrap();
-        let btf = Btf::load(&elf).unwrap();
+        let btf = Btf::load_elf(&elf).unwrap();
         // type_id = 2 is the struct we want
         let out_json = dump_to_json(&btf, 2, &bin[..]).unwrap();
         let d: ExampleTestStruct = serde_json::from_value(out_json).unwrap();
@@ -288,7 +290,7 @@ mod tests {
         bin.extend(((1u128 << 127) + 10).to_ne_bytes().into_iter());
 
         let elf: ElfFile = ElfFile::parse(&elf[..]).unwrap();
-        let btf = Btf::load(&elf).unwrap();
+        let btf = Btf::load_elf(&elf).unwrap();
         // type_id = 4 is the struct we want
         let out_json = dump_to_json(&btf, 4, &bin[..]).unwrap();
         #[derive(Deserialize)]

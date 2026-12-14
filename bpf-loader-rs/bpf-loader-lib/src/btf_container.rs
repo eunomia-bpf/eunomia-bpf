@@ -27,7 +27,7 @@ impl BtfContainer {
         let val = BtfContainerTryBuilder {
             elf_container: elf,
             btf_builder: |elf: &ElfContainer| {
-                Btf::load(elf.borrow_elf()).map_err(|e| anyhow!("Failed to build btf: {}", e))
+                Btf::load_elf(elf.borrow_elf()).map_err(|e| anyhow!("Failed to build btf: {}", e))
             },
         }
         .try_build()?;
