@@ -56,12 +56,7 @@ pub(crate) fn dump_to_string_with_checked_types(
                 data.len()
             );
         }
-        dump_to_string(
-            btf,
-            member.type_id,
-            &data[offset..end],
-            out,
-        )?;
+        dump_to_string(btf, member.type_id, &data[offset..end], out)?;
     }
     Ok(())
 }

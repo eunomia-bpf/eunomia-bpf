@@ -2132,10 +2132,7 @@ fn remove_matching_sibling_package_artifact_for_invocation(
 
         let sibling_marker = read_output_artifact_marker(&sibling_marker_path)?;
         let expected_owner = invocation.owner();
-        if !sibling_marker
-            .owner
-            .matches_package_lineage(expected_owner)
-        {
+        if !sibling_marker.owner.matches_package_lineage(expected_owner) {
             info!(
                 "Leaving sibling package artifact {} in place because it belongs to a different build",
                 sibling_package_config_path.display()
