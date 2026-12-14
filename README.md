@@ -106,6 +106,30 @@ The legacy remote HTTP mode (`ecli client` / `ecli-server`) has been removed fro
 
   see [build](https://eunomia.dev/eunomia-bpf/setup/build) for building details.
 
+### Installation channels
+
+These are the channels the release workflows in this repository keep up to date:
+
+| Channel | What you get | How |
+| --- | --- | --- |
+| [GitHub Releases](https://github.com/eunomia-bpf/eunomia-bpf/releases) | `ecli` (x86_64), `ecli-aarch64`, `ecli-x86_64-unknown-linux-gnu.tar.gz`, `ecc` (same file as `ecc-x86_64`), `ecc-x86_64`, `ecc-aarch64` | `https://github.com/eunomia-bpf/eunomia-bpf/releases/latest/download/<asset>` |
+| GitHub Container Registry | the `ecc` compiler image | `ghcr.io/eunomia-bpf/ecc-x86_64:latest`, `ghcr.io/eunomia-bpf/ecc-aarch64:latest` |
+| Nix flake | `ecc`, `ecli`, `bpftool` built from source | `nix build github:eunomia-bpf/eunomia-bpf#ecc` (or `#ecli`) |
+| Source | everything | `make ecli`, `make ecc`, see [build](https://eunomia.dev/eunomia-bpf/setup/build) |
+
+Each release also carries a `SHA256SUMS` file for its assets:
+
+```console
+$ wget https://github.com/eunomia-bpf/eunomia-bpf/releases/latest/download/SHA256SUMS
+$ sha256sum --check --ignore-missing SHA256SUMS
+```
+
+There is no Homebrew, APT/PPA, RPM, PyPI or npm package for eunomia-bpf. The
+crates `ecli-rs`, `ecli-lib`, `bpf-loader-lib` and `ecc-rs` on crates.io were
+last published in 2023 and are older than this repository, and the
+`ghcr.io/eunomia-bpf/ecli-*` images are not rebuilt by the current workflows;
+use the channels above instead.
+
 ## Examples
 
 See [examples](examples) for details about simple eBPF tools and eunomia-bpf library usage.

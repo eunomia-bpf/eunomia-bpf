@@ -311,6 +311,21 @@ jobs:
           done
           echo "Timed out waiting for ecc assets to arrive on $RELEASE_TAG"
           exit 1
+      - name: Attach SHA256SUMS
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master' && github.repository_owner == 'eunomia-bpf'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.create-release-version.outputs.version }}
+        shell: bash
+        run: |
+          # Runs after the ecc assets arrived, so the file covers every asset of the release
+          rm -rf release-assets && mkdir release-assets
+          gh release download "$RELEASE_TAG" --dir release-assets
+          rm -f release-assets/SHA256SUMS
+          (cd release-assets && sha256sum -- * | sort -k 2) > SHA256SUMS
+          cat SHA256SUMS
+          gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
       - name: Publish draft release
         if:   github.event_name == 'push' && github.ref == 'refs/heads/master' && ( github.repository_owner == 'eunomia-bpf' || github.repository_owner == 'officeyutong')
         env:
