@@ -45,7 +45,10 @@ pub(crate) fn build_standalone_executable(
     info!("Generating standalone executable..");
     let libeunomia_path = get_eunomia_data_dir()?.join("libeunomia.a");
     if !libeunomia_path.exists() {
-        bail!("`{:?}` does not exist, fetch one from https://github.com/eunomia-bpf/eunomia-bpf/actions",libeunomia_path);
+        bail!(
+            "`{:?}` does not exist. Download `libeunomia-x86_64.a` from the eunomia-bpf release that matches this ecc (https://github.com/eunomia-bpf/eunomia-bpf/releases) and save it at that path",
+            libeunomia_path
+        );
     }
 
     let mut cmd = Command::new(&opts.compile_opts.parameters.clang_bin);

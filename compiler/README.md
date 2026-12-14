@@ -128,6 +128,18 @@ ecc program.bpf.c --standalone -o mytool
 
 Produces a self-contained executable with embedded eBPF program and runner.
 
+The runner is linked from the static library `libeunomia.a` (bpf-loader-rs
+with libelf and zlib merged in). ecc looks for it in its data directory
+(`$EUNOMIA_HOME`, otherwise `eunomia` under `$XDG_DATA_HOME` or
+`~/.local/share`). Releases attach it as `libeunomia-x86_64.a`, built
+from the same commit as that release's `ecc`:
+
+```bash
+mkdir -p ~/.local/share/eunomia
+curl -L -o ~/.local/share/eunomia/libeunomia.a \
+  https://github.com/eunomia-bpf/eunomia-bpf/releases/latest/download/libeunomia-x86_64.a
+```
+
 ### WebAssembly Header
 ```bash
 ecc program.bpf.c --wasm-header
