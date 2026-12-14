@@ -103,7 +103,7 @@ jobs:
           # name (issue #409); skip both here too, as examples.yml already does.
           SKIP_TESTS="profile bootstrap minimal opensnoop runqlat sigsnoop tcpstates fentry-link kprobe-link" make -C examples/tests test
 
-      - uses: JamesIves/github-pages-deploy-action@v4.4.1
+      - uses: JamesIves/github-pages-deploy-action@ba1486788b0490a235422264426c45848eac35c6 # v4.4.1
         if: ${{ github.event_name == 'push' }}
         with:
           branch: gh-pages

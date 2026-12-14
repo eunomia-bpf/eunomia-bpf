@@ -61,7 +61,7 @@ jobs:
         key: ${{ runner.os }}-dependencies
 
     - name: cache rust
-      uses: Swatinem/rust-cache@v2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         workspaces: |
           compiler/cmd
@@ -124,7 +124,7 @@ jobs:
         mkdir -p libs
 
     - name: Build libbpf in a qemu virtual machine, and copy libs out
-      uses: uraimo/run-on-arch-action@v2
+      uses: uraimo/run-on-arch-action@ac33288c3728ca72563c97b8b88dda5a65a84448 # v2
       with: 
         arch: aarch64
         distro: ubuntu22.04
@@ -171,7 +171,7 @@ jobs:
           --volume "${PWD}/libs:/libs"
 
     - name: cache rust build results
-      uses: Swatinem/rust-cache@v2
+      uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       with:
         workspaces: |
           ecli
@@ -188,7 +188,7 @@ jobs:
         cp ecli-rs data
         cp .github/scripts/copy-libs.sh data
     - name: Run ecli and see what libs were loaded by ld
-      uses: uraimo/run-on-arch-action@v2
+      uses: uraimo/run-on-arch-action@ac33288c3728ca72563c97b8b88dda5a65a84448 # v2
       with: 
         arch: aarch64
         distro: ubuntu22.04
