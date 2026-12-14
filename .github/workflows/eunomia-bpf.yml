@@ -43,10 +43,6 @@ jobs:
     - name: make bpf-loader-rs with release profile
       run:  make bpf-loader-rs
 
-
-    - name: Code coverage using Codecov
-      run: bash <(curl -s https://codecov.io/bash)
-
   build-arm64:
 
     runs-on: ubuntu-24.04-arm
