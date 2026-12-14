@@ -18,7 +18,7 @@ use std::{
 use crate::{
     btf_container::BtfContainer,
     elf_container::ElfContainer,
-    helper::btf::create_elf_with_btf_section,
+    helper::btf::{create_elf_with_btf_section, has_core_relocations},
     meta::{ComposedObject, EunomiaObjectMeta, RunnerConfig},
     skeleton::{BTF_PATH_ENV_NAME, VMLINUX_BTF_PATH},
 };
@@ -121,7 +121,18 @@ impl<'a> BpfSkeletonBuilder<'a> {
             // SAFETY: env_btf_file_path will live until this function returns
             open_bpts.btf_custom_path = env_btf.as_bytes().as_ptr() as *const _;
         } else if !vmlinux_btf_exists {
-            bail!("All ways tried to find vmlinux BTF, but not found. Please provide the vmlinux btf using env `BTF_FILE_PATH`. (Tried parameter `btf_archive_path`, {}, and {})",BTF_PATH_ENV_NAME,VMLINUX_BTF_PATH);
+            // Without CO-RE relocations libbpf does not need the kernel's BTF to load the object,
+            // so programs built against the target kernel's headers still run on kernels without
+            // CONFIG_DEBUG_INFO_BTF.
+            let elf = ElfContainer::new_from_binary(self.bpf_object)?;
+            if has_core_relocations(elf.borrow_elf())? {
+                bail!("All ways tried to find vmlinux BTF, but not found. Please provide the vmlinux btf using env `BTF_FILE_PATH`. (Tried parameter `btf_archive_path`, {}, and {})",BTF_PATH_ENV_NAME,VMLINUX_BTF_PATH);
+            }
+            log::warn!(
+                "No vmlinux BTF found ({} or {}); loading anyway because the program has no CO-RE relocations",
+                BTF_PATH_ENV_NAME,
+                VMLINUX_BTF_PATH
+            );
         };
         // SAFETY: FFI call. Pointers passed in will live during the call
         let open_result = unsafe {
