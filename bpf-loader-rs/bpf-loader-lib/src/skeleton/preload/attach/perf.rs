@@ -4,6 +4,8 @@
 //! All rights reserved.
 //!
 
+use std::os::fd::{FromRawFd, OwnedFd};
+
 use anyhow::{anyhow, bail, Context, Result};
 use libbpf_rs::Program;
 use log::debug;
@@ -43,10 +45,16 @@ fn init_perf_monitor(freq: u64) -> Result<Vec<i32>> {
         let pefd =
             unsafe { perf_event_open(&mut attrs, -1, cpu as i32, -1, PERF_FLAG_FD_CLOEXEC as u64) };
         if pefd < 0 {
+            let err = errno::errno();
+            // Close the events already opened on the CPUs before this one.
+            for fd in pefds {
+                // SAFETY: the fd was opened above and nothing else owns it
+                drop(unsafe { OwnedFd::from_raw_fd(fd) });
+            }
             bail!(
                 "Failed to call `perf_event_open`, pefd={}, errno={}",
                 pefd,
-                errno::errno()
+                err
             );
         }
         pefds.push(pefd);
