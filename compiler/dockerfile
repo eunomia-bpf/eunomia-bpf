@@ -12,7 +12,8 @@ RUN apt-get update -y && \
     apt-get clean && \
     rm -rf /var/lib/apt/lists/*
 
-RUN curl --proto '=https' --proto-redir '=https' --tlsv1.2 -sSfL \
+RUN curl --proto '=https' --proto-redir '=https' \
+        --tlsv1.2 -sSfL \
         https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-17/wasi-sdk-17.0-linux.tar.gz | \
 	tar -zxf - && \
 	mkdir -p /opt/wasi-sdk/ && \
