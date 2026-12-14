@@ -11,9 +11,7 @@ use crate::{
     elf_container::ElfContainer,
     meta::{EunomiaObjectMeta, RunnerConfig},
     skeleton::preload::{
-        attach::{
-            attach_cgroup, attach_perf_event, attach_tc, attach_xdp, is_cgroup_section, AttachLink,
-        },
+        attach::{attach_manually, AttachLink},
         section_loader::load_section_data_with_skel_value,
     },
 };
@@ -149,29 +147,7 @@ impl PreLoadBpfSkeleton {
             let bpf_prog = bpf_object
                 .prog_mut(&prog_meta.name)
                 .ok_or_else(|| anyhow!("Program named `{}` not found", prog_meta.name))?;
-            // Owned, so the cgroup arm below can borrow the program mutably
-            let section = bpf_prog.section().to_owned();
-            match section.as_str() {
-                "tc" => links.push(attach_tc(bpf_prog, prog_meta).with_context(|| {
-                    anyhow!("Failed to attach tc program `{}`", prog_meta.name)
-                })?),
-                "xdp" => links.push(attach_xdp(bpf_prog, prog_meta).with_context(|| {
-                    anyhow!("Failed to attach xdp program `{}`", prog_meta.name)
-                })?),
-                "perf_event" => {
-                    let mut perf_links =
-                        attach_perf_event(bpf_prog, prog_meta).with_context(|| {
-                            anyhow!("Failed to attach perf event program `{}`", prog_meta.name)
-                        })?;
-                    links.append(&mut perf_links);
-                }
-                s if is_cgroup_section(s) => {
-                    links.push(attach_cgroup(bpf_prog, prog_meta).with_context(|| {
-                        anyhow!("Failed to attach cgroup program `{}`", prog_meta.name)
-                    })?)
-                }
-                s => bail!("Unsupported attach type: {}", s),
-            }
+            links.append(&mut attach_manually(bpf_prog, prog_meta)?);
         }
         Ok(BpfSkeleton {
             handle: PollingHandle::new(),
