@@ -19,7 +19,10 @@ use anyhow::{anyhow, bail, Result};
 use libbpf_rs::libbpf_sys;
 use serde_json::json;
 
-use super::{BpfSkeletonMeta, DataSectionMeta, DataSectionVariableMeta, MapMeta, ProgMeta};
+use super::{
+    BpfSkeletonMeta, BufferValueInterpreter, DataSectionMeta, DataSectionVariableMeta,
+    MapExportConfig, MapMeta, ProgMeta, VariableCommandArgument,
+};
 
 extern "C" {
     fn vasprintf(
@@ -66,7 +69,7 @@ fn datasec_ident(sec_name: &str) -> Option<String> {
 
 unsafe fn c_str(p: *const c_char) -> String {
     if p.is_null() {
-        String::new()
+        String::default()
     } else {
         CStr::from_ptr(p).to_string_lossy().into_owned()
     }
@@ -203,7 +206,7 @@ impl OpenedObject {
                 ty: self.type_decl(var_type_id)?,
                 value: None,
                 description: None,
-                cmdarg: Default::default(),
+                cmdarg: VariableCommandArgument::default(),
                 others,
             });
             off = info.offset + info.size;
@@ -294,8 +297,8 @@ pub fn skeleton_meta_from_object(obj: &[u8], obj_name: &str) -> Result<BpfSkelet
                     ident,
                     mmaped: mmapable_map_ident(map).is_some(),
                     sample: None,
-                    export_config: Default::default(),
-                    intepreter: Default::default(),
+                    export_config: MapExportConfig::default(),
+                    intepreter: BufferValueInterpreter::default(),
                 });
             }
             map = libbpf_sys::bpf_object__next_map(opened.obj, map);
