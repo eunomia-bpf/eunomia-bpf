@@ -553,5 +553,7 @@ pub(crate) mod default_helpers {
 pub mod arg_builder;
 /// A parser that can parse values from command line
 pub mod arg_parser;
+/// Generate skeleton meta from a compiled object file
+pub mod from_object;
 #[cfg(test)]
 mod tests;
