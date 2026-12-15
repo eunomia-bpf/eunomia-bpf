@@ -14,7 +14,7 @@ int main() {
     }
     for (int i = 0; i < 10; i++) {
         char buf[20];
-        sprintf(buf, "hello %d", i);
+        snprintf(buf, sizeof(buf), "hello %d", i);
         strcpy(st.str_arr[i], buf);
     }
     st.ft = 1.23;
