@@ -37,7 +37,8 @@ jobs:
         cd bpf-loader-rs/
         # Install rustup manually using user root
         curl https://sh.rustup.rs -o rustup.sh
-        sudo bash -c "cat rustup.sh | sh -s -- -y ; /root/.cargo/bin/cargo test && /root/.cargo/bin/cargo clean"
+        # The perf monitor test runs again with a CPU offline, to have a gap in the CPU numbers.
+        sudo bash -c "cat rustup.sh | sh -s -- -y ; /root/.cargo/bin/cargo test && echo 0 > /sys/devices/system/cpu/cpu1/online && /root/.cargo/bin/cargo test init_perf_monitor && echo 1 > /sys/devices/system/cpu/cpu1/online && /root/.cargo/bin/cargo clean"
 
     - name: make bpf-loader-rs with release profile
       run:  make bpf-loader-rs
@@ -72,7 +73,8 @@ jobs:
         cd bpf-loader-rs/
         # Install rustup manually using user root
         curl https://sh.rustup.rs -o rustup.sh
-        sudo bash -c "cat rustup.sh | sh -s -- -y ; /root/.cargo/bin/cargo test && /root/.cargo/bin/cargo clean"
+        # The perf monitor test runs again with a CPU offline, to have a gap in the CPU numbers.
+        sudo bash -c "cat rustup.sh | sh -s -- -y ; /root/.cargo/bin/cargo test && echo 0 > /sys/devices/system/cpu/cpu1/online && /root/.cargo/bin/cargo test init_perf_monitor && echo 1 > /sys/devices/system/cpu/cpu1/online && /root/.cargo/bin/cargo clean"
 
     - name: make bpf-loader-rs with release profile
       run: make bpf-loader-rs

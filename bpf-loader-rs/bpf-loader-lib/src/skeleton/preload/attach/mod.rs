@@ -12,6 +12,7 @@ use libbpf_rs::{
 };
 use log::{debug, error};
 
+mod cpus;
 pub(crate) mod perf;
 pub(crate) mod tc;
 pub(crate) mod xdp;

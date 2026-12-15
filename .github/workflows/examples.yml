@@ -55,7 +55,7 @@ jobs:
               # with -ENOENT (issue #409). Skip only those two cases so the
               # rest of the matrix still runs; re-add them once the examples
               # target a function the runner kernel keeps in BTF and kallsyms.
-              SKIP_TESTS='profile fentry-link kprobe-link' make -C examples/tests test
+              SKIP_TESTS='fentry-link kprobe-link' make -C examples/tests test
 
   examples-arm64:
     runs-on: ubuntu-24.04-arm
