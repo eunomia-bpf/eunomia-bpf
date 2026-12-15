@@ -9,7 +9,7 @@ description = "A library to load json-described ebpf programs, and automatically
 [dependencies]
 anyhow = "1.0.70"
 base64 = "0.21.0"
-btfdump = "0.0.2"
+btfdump = "0.0.6"
 chrono = "0.4.24"
 clap = { version = "4.2.1", features = ["string"] }
 deflate = "1.0.0"
@@ -19,7 +19,7 @@ flexi_logger = "0.25.3"
 inflate = "0.4.5"
 libbpf-rs = "0.20.1"
 log = "0.4.17"
-object = "^0.11.0"
+object = "0.41"
 ouroboros = "0.16.0"
 serde = { version = "1.0.159", features = ["derive"] }
 serde_json = "1.0.95"
@@ -27,7 +27,7 @@ serde_with = "3"
 target-lexicon = "^0.11.2"
 bpf-compatible-rs = "0.1.0"
 perf-event-open-sys = "4.0.0"
-blazesym = "= 0.2.0-alpha.2"
+blazesym = "0.2.8"
 
 [features]
 no-load-bpf-tests = []

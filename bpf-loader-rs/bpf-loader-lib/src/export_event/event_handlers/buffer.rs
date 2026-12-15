@@ -19,7 +19,10 @@ use crate::{
 
 use anyhow::{anyhow, bail, Context, Result};
 use blazesym::{
-    symbolize::{Kernel, Process, Source, Symbolizer},
+    symbolize::{
+        source::{Kernel, Process, Source},
+        Input, Symbolized, Symbolizer,
+    },
     Addr,
 };
 use chrono::Local;
@@ -233,7 +236,8 @@ fn print_stack_trace_without_symbol(out: &mut String, stack: &[u64]) {
 
 fn print_stack_trace(out: &mut String, src: Source, stack: &[u64]) -> Result<()> {
     let addrs = stack.iter().map(|v| (*v) as Addr).collect::<Vec<_>>();
-    let symlist = match Symbolizer::new().symbolize(&src, &addrs) {
+    let symbolizer = Symbolizer::new();
+    let symlist = match symbolizer.symbolize(&src, Input::AbsAddr(&addrs)) {
         Ok(v) => v,
         Err(e) => {
             debug!(
@@ -245,52 +249,53 @@ fn print_stack_trace(out: &mut String, src: Source, stack: &[u64]) -> Result<()>
             return Ok(());
         }
     };
-    for i in 0..addrs.len() {
-        if symlist.len() <= i || symlist[i].is_empty() {
-            writeln!(out, "  {} [<{:016x}>]", i, addrs[i]).unwrap();
-            continue;
-        }
-        let curr = &symlist[i];
-        if curr.len() == 1 {
-            let sym = &curr[0];
-            if sym.path.to_string_lossy().len() > 0 {
-                writeln!(
+    for (i, addr) in addrs.iter().enumerate() {
+        let sym = match symlist.get(i).and_then(Symbolized::as_sym) {
+            Some(sym) => sym,
+            None => {
+                writeln!(out, "  {} [<{:016x}>]", i, addr).unwrap();
+                continue;
+            }
+        };
+        if sym.inlined.is_empty() {
+            match &sym.code_info {
+                Some(code_info) => writeln!(
                     out,
                     "  {} [<{:016x}>] {}+0x{:x} {:?}:{}",
                     i,
-                    addrs[i],
-                    sym.symbol,
-                    addrs[i] - sym.addr,
-                    sym.path,
-                    sym.line
+                    addr,
+                    sym.name,
+                    sym.offset,
+                    code_info.to_path(),
+                    code_info.line.unwrap_or(0)
                 )
-                .unwrap();
-            } else {
-                writeln!(
+                .unwrap(),
+                None => writeln!(
                     out,
                     "  {} [<{:016x}>] {}+0x{:x}",
-                    i,
-                    addrs[i],
-                    sym.symbol,
-                    addrs[i] - sym.addr,
+                    i, addr, sym.name, sym.offset,
                 )
-                .unwrap();
+                .unwrap(),
             }
         } else {
-            writeln!(out, "  {} [<{:016x}>]", i, addrs[i]).unwrap();
-            for ent in curr.iter() {
-                if ent.path.to_string_lossy().len() > 0 {
-                    writeln!(
+            writeln!(out, "  {} [<{:016x}>]", i, addr).unwrap();
+            let frames = std::iter::once((&sym.name, sym.code_info.as_deref())).chain(
+                sym.inlined
+                    .iter()
+                    .map(|inlined| (&inlined.name, inlined.code_info.as_ref())),
+            );
+            for (name, code_info) in frames {
+                match code_info {
+                    Some(code_info) => writeln!(
                         out,
                         "        {}+0x{:x} {:?}:{}",
-                        ent.symbol,
-                        addrs[i] - ent.addr,
-                        ent.path,
-                        ent.line
+                        name,
+                        sym.offset,
+                        code_info.to_path(),
+                        code_info.line.unwrap_or(0)
                     )
-                    .unwrap();
-                } else {
-                    writeln!(out, "        {}+0x{:x}", ent.symbol, addrs[i] - ent.addr).unwrap();
+                    .unwrap(),
+                    None => writeln!(out, "        {}+0x{:x}", name, sym.offset).unwrap(),
                 }
             }
         }
