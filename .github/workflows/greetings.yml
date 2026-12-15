@@ -1,13 +1,14 @@
 name: Greetings
 
-on: [pull_request_target, issues]
+# Pull requests are greeted by "PR triage" (pr-triage.yml): GitHub no longer
+# runs pull_request_target workflows on public repositories by default.
+on: [issues]
 
 jobs:
   greeting:
     runs-on: ubuntu-latest
     permissions:
       issues: write
-      pull-requests: write
     steps:
     - uses: actions/first-interaction@v1
       with:

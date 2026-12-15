@@ -1,17 +1,25 @@
+# Path labels for pull requests, applied by .github/workflows/pr-triage.yml
+# (actions/labeler v5+ format).
+
 # Add 'label1' to any changes within 'example' folder or any subfolders
 bpf-loader-rs:
-- example/**/*
+- changed-files:
+  - any-glob-to-any-file: example/**/*
 
 # Add 'label2' to any file changes within 'example2' folder
 wasm-runtime:
-- wasm-runtime/**/*
+- changed-files:
+  - any-glob-to-any-file: wasm-runtime/**/*
 
 # Add label3 to any change to .txt files within the entire repository. Quotation marks are required for the leading asterisk
 doc:
-- '**/*.md'
+- changed-files:
+  - any-glob-to-any-file: '**/*.md'
 
 example:
-- example/**/*
+- changed-files:
+  - any-glob-to-any-file: example/**/*
 
 compiler:
-- compiler/**/*
+- changed-files:
+  - any-glob-to-any-file: compiler/**/*
