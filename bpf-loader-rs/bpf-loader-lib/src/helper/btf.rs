@@ -7,7 +7,7 @@
 use anyhow::{anyhow, bail, Result};
 use btf::types::{BtfConst, BtfIntEncoding, BtfRestrict, BtfType, BtfTypedef, BtfVolatile};
 use faerie::{ArtifactBuilder, Decl, SectionKind};
-use object::{ElfFile, Object};
+use object::{File as ElfFile, Object, ObjectSection};
 use std::str::FromStr;
 use target_lexicon::triple;
 
@@ -32,8 +32,12 @@ pub(crate) fn create_elf_with_btf_section(btf_data: &[u8], is_64: bool) -> Resul
 /// It reads the header of the `.BTF.ext` section. An object without that
 /// section, or whose header has no CO-RE relocation part, has none.
 pub(crate) fn has_core_relocations(elf: &ElfFile) -> Result<bool> {
-    match elf.section_data_by_name(".BTF.ext") {
-        Some(data) => btf_ext_has_core_relocations(&data),
+    match elf.section_by_name(".BTF.ext") {
+        Some(section) => btf_ext_has_core_relocations(
+            section
+                .data()
+                .map_err(|e| anyhow!("Failed to read .BTF.ext: {}", e))?,
+        ),
         None => Ok(false),
     }
 }
