@@ -15,3 +15,6 @@ opt-level = 3
 lto = true
 debug = 0
 overflow-checks = false
+
+[patch.crates-io]
+wasm-bpf-rs = { git = "https://github.com/eunomia-bpf/wasm-bpf", rev = "429d482c82e0d0224f836ccf51d7814684848276" }
