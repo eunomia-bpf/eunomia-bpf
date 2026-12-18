@@ -8,7 +8,7 @@ const TEMP_EUNOMIA_DIR: &str = "/tmp/eunomia";
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::Command;
-use std::sync::{Arc, Barrier};
+use std::sync::{Arc, Barrier, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 use std::{fs, path};
@@ -153,8 +153,18 @@ fn test_compile_bpf() {
     fs::remove_dir_all(tmp_dir).unwrap();
 }
 
+/// The output-artifact test hooks (`set_output_*`) are process-wide and hold
+/// one entry each, so a test that installs one must not run alongside another
+/// that does: the second would replace the first's hook and leave it waiting on
+/// a barrier forever. Every such test holds this lock until its hook is cleared.
+fn lock_output_artifact_test_hooks() -> MutexGuard<'static, ()> {
+    static HOOKS: Mutex<()> = Mutex::new(());
+    HOOKS.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 #[test]
 fn test_overlapping_same_source_json_yaml_builds_publish_and_pack_shared_object() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("client.bpf.c");
     fs::write(&source_path, "int x;").unwrap();
@@ -252,6 +262,7 @@ fn test_overlapping_same_source_json_yaml_builds_publish_and_pack_shared_object(
 
 #[test]
 fn test_publish_output_object_artifact_allows_only_one_same_source_publisher() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("shared.bpf.c");
     let object_path = output_dir.path().join("shared.bpf.o");
@@ -1148,6 +1159,7 @@ fn test_same_source_claims_keep_distinct_rollback_coverage() {
 
 #[test]
 fn test_claim_requested_output_artifacts_rolls_back_earlier_claims_on_later_collision() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_dir_a = TempDir::new().unwrap();
     let source_dir_b = TempDir::new().unwrap();
@@ -1202,6 +1214,7 @@ fn test_claim_requested_output_artifacts_rolls_back_earlier_claims_on_later_coll
 
 #[test]
 fn test_output_artifact_claims_guard_release_surfaces_cleanup_failures() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let args = create_pack_test_args(&output_dir, "client.bpf.c", false);
     let claims = claim_requested_output_artifacts(&args).unwrap();
@@ -1238,6 +1251,7 @@ fn test_output_artifact_claims_guard_release_surfaces_cleanup_failures() {
 
 #[test]
 fn test_claim_output_artifact_keeps_claim_directory_alive_during_concurrent_publish() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("shared.bpf.c");
     fs::write(&source_path, "int x;").unwrap();
@@ -1284,6 +1298,7 @@ fn test_claim_output_artifact_keeps_claim_directory_alive_during_concurrent_publ
 
 #[test]
 fn test_pack_object_in_config_keeps_sibling_package_during_claim_publication() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("shared.bpf.c");
     fs::write(&source_path, "int x;").unwrap();
@@ -1339,6 +1354,7 @@ fn test_pack_object_in_config_keeps_sibling_package_during_claim_publication() {
 
 #[test]
 fn test_pack_object_in_config_reserves_sibling_package_during_cleanup() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("shared.bpf.c");
     fs::write(&source_path, "int x;").unwrap();
@@ -1410,6 +1426,7 @@ fn test_pack_object_in_config_preserves_legacy_sibling_package_artifact() {
 
 #[test]
 fn test_release_output_artifact_claim_reserves_cleanup_before_marker_removal() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_dir_a = TempDir::new().unwrap();
     let source_dir_b = TempDir::new().unwrap();
@@ -1461,6 +1478,7 @@ fn test_release_output_artifact_claim_reserves_cleanup_before_marker_removal() {
 
 #[test]
 fn test_claim_output_artifact_concurrent_same_source_claims_publish_complete_markers() {
+    let _hooks = lock_output_artifact_test_hooks();
     let output_dir = TempDir::new().unwrap();
     let source_path = output_dir.path().join("shared.bpf.c");
     fs::write(&source_path, "int x;").unwrap();
