@@ -56,3 +56,28 @@ Run:
 ```console
 sudo ecli run ./package.json
 ```
+
+## Kernels without BTF
+
+`minimal.bpf.c` includes only UAPI headers (`linux/bpf.h`) and libbpf's
+helpers, not `vmlinux.h`, and reads no kernel structure through
+`BPF_CORE_READ`. The object `ecc` builds from it therefore has no CO-RE
+relocations (`core_relo_len` is 0 in its `.BTF.ext` header), and `ecli` loads
+it on a kernel built without `CONFIG_DEBUG_INFO_BTF`, where
+`/sys/kernel/btf/vmlinux` does not exist.
+
+The same holds for your own program when it follows the same rules:
+
+- include the headers of the kernel you target instead of `vmlinux.h`, and
+  pass their location to `ecc` with `--additional-cflags` (`-a`), for example
+  `ecc --additional-cflags=-I/path/to/kernel/headers prog.bpf.c` (write the
+  value after `=`, because it starts with `-`);
+- read kernel memory with `bpf_probe_read_kernel()`, not with
+  `BPF_CORE_READ()` or other `bpf_core_*` helpers;
+- avoid program types that need the kernel's BTF by nature, such as
+  `fentry`/`fexit`, `lsm`, `tp_btf` and `struct_ops`.
+
+The program is then tied to the headers it was built against, as with bcc. A
+program that does use CO-RE still needs the kernel's BTF; for kernels without
+it, build the package with `ecc --btfgen` to ship tailored BTF, or set
+`BTF_FILE_PATH` when running it.
