@@ -138,3 +138,13 @@ fn test_deserialize_meta() {
         type_id: 613
     }));
 }
+
+#[test]
+fn test_deserialize_cgroup_prog_extra_meta() {
+    use super::CgroupProgExtraMeta;
+    let default: CgroupProgExtraMeta = serde_json::from_value(json!({})).unwrap();
+    assert_eq!(default.cgroup_path, "/sys/fs/cgroup");
+    let custom: CgroupProgExtraMeta =
+        serde_json::from_value(json!({"cgroup_path": "/sys/fs/cgroup/docker"})).unwrap();
+    assert_eq!(custom.cgroup_path, "/sys/fs/cgroup/docker");
+}

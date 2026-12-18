@@ -6,20 +6,43 @@
 
 use std::os::fd::{self, FromRawFd};
 
+use anyhow::{anyhow, bail, Context, Result};
 use libbpf_rs::{
     libbpf_sys::{bpf_tc_hook, bpf_tc_hook_destroy, bpf_xdp_attach_opts, bpf_xdp_detach},
-    Link,
+    Link, Program,
 };
 use log::{debug, error};
 
+pub(crate) mod cgroup;
 mod cpus;
 pub(crate) mod perf;
 pub(crate) mod tc;
 pub(crate) mod xdp;
 
+pub(crate) use cgroup::{attach_cgroup, is_cgroup_section};
 pub(crate) use perf::attach_perf_event;
 pub(crate) use tc::attach_tc;
 pub(crate) use xdp::attach_xdp;
+
+use crate::meta::ProgMeta;
+
+/// Attach a program that libbpf cannot auto-attach, by its section
+pub(crate) fn attach_manually(program: &mut Program, meta: &ProgMeta) -> Result<Vec<AttachLink>> {
+    // Owned, so the cgroup arm below can borrow the program mutably
+    let section = program.section().to_owned();
+    let links = match section.as_str() {
+        "tc" => vec![attach_tc(program, meta)
+            .with_context(|| anyhow!("Failed to attach tc program `{}`", meta.name))?],
+        "xdp" => vec![attach_xdp(program, meta)
+            .with_context(|| anyhow!("Failed to attach xdp program `{}`", meta.name))?],
+        "perf_event" => attach_perf_event(program, meta)
+            .with_context(|| anyhow!("Failed to attach perf event program `{}`", meta.name))?,
+        s if is_cgroup_section(s) => vec![attach_cgroup(program, meta)
+            .with_context(|| anyhow!("Failed to attach cgroup program `{}`", meta.name))?],
+        s => bail!("Unsupported attach type: {}", s),
+    };
+    Ok(links)
+}
 
 pub(crate) enum AttachLink {
     BpfLink(Link),

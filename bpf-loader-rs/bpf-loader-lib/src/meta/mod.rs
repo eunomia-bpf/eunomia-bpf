@@ -255,6 +255,16 @@ pub struct XDPOpts {
 }
 
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
+/// Extra fields in prog meta for cgroup programs
+/// (`cgroup/*`, `cgroup_skb/*` and `sockops` sections)
+pub struct CgroupProgExtraMeta {
+    #[serde(default = "default_helpers::default_cgroup_path")]
+    /// Path of the cgroup (v2) directory to attach to.
+    /// Defaults to the root of the unified hierarchy, `/sys/fs/cgroup`
+    pub cgroup_path: String,
+}
+
+#[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 /// Extra fields in prog meta for TC programs
 pub struct TCProgExtraMeta {
     #[serde(default)]
@@ -542,6 +552,10 @@ pub(crate) mod default_helpers {
     }
     pub(crate) fn default_u32<const V: u32>() -> u32 {
         V
+    }
+
+    pub(crate) fn default_cgroup_path() -> String {
+        "/sys/fs/cgroup".into()
     }
 
     pub(crate) fn map_unit_default() -> String {
