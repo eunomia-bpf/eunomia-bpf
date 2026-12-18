@@ -25,7 +25,7 @@ jobs:
     - name: Build bpf-loader-c-wrapper
       run: |
           cd bpf-loader-rs/bpf-loader-c-wrapper
-          cargo build --release
+          cargo build --locked --release
     - name: Merge several archives
       run: |
         cp ./bpf-loader-rs/target/release/libeunomia.a .

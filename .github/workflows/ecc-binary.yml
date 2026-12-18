@@ -104,7 +104,7 @@ jobs:
           export ECC_CUSTOM_WORKSPACE_ROOT=$(pwd)/workspace
           echo "Workspace dir: $ECC_CUSTOM_WORKSPACE_ROOT"
           cd compiler/cmd
-          cargo build --release --target x86_64-unknown-linux-gnu
+          cargo build --locked --release --target x86_64-unknown-linux-gnu
           cd ../..
           mkdir data
           cp ./compiler/cmd/target/x86_64-unknown-linux-gnu/release/ecc-rs data/ecc
@@ -141,7 +141,7 @@ jobs:
           git clone https://github.com/eunomia-bpf/cargo-appimage
           cd cargo-appimage
           sed -i 's/std::env::var("OWD").unwrap()/std::env::var("OWD").unwrap_or_else(|_| ".".to_string())/' src/apprun.rs
-          RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target x86_64-unknown-linux-gnu
+          RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --release --target x86_64-unknown-linux-gnu
       - name: Compose files and pack them
         run: |
           mkdir appimage-root
@@ -276,7 +276,7 @@ jobs:
           export ECC_CUSTOM_WORKSPACE_ROOT=$(pwd)/workspace
           echo "Workspace dir: $ECC_CUSTOM_WORKSPACE_ROOT"
           cd compiler/cmd
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc cargo build --release --target aarch64-unknown-linux-gnu
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc cargo build --locked --release --target aarch64-unknown-linux-gnu
           cd ../..
           mkdir data
           cp ./compiler/cmd/target/aarch64-unknown-linux-gnu/release/ecc-rs data/ecc
@@ -316,7 +316,7 @@ jobs:
           git clone https://github.com/eunomia-bpf/cargo-appimage
           cd cargo-appimage
           sed -i 's/std::env::var("OWD").unwrap()/std::env::var("OWD").unwrap_or_else(|_| ".".to_string())/' src/apprun.rs
-          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc RUSTFLAGS="-C target-feature=+crt-static" cargo build --release --target aarch64-unknown-linux-gnu
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER=aarch64-linux-gnu-gcc RUSTFLAGS="-C target-feature=+crt-static" cargo build --locked --release --target aarch64-unknown-linux-gnu
       - name: Compose files and pack them
         run: |
           mkdir -p appimage-root/usr/bin
