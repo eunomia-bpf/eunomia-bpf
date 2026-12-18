@@ -626,6 +626,60 @@ fn test_publish_wasm_header_artifact_finalizes_output() {
 }
 
 #[test]
+fn test_wasm_header_pass_reuses_the_package_pass_outputs() {
+    let output_dir = TempDir::new().unwrap();
+    let source_path = output_dir.path().join("shared.bpf.c");
+    fs::write(&source_path, "int x;").unwrap();
+
+    let package_args = create_pack_test_args_from_source_path(&output_dir, &source_path, false);
+    let package_claims = claim_requested_output_artifacts(&package_args).unwrap();
+    fs::write(package_args.get_output_object_path(), b"object").unwrap();
+    write_test_meta_config(&package_args);
+    pack_object_in_config(&package_args).unwrap();
+    package_claims.release().unwrap();
+
+    let mut wasm_header_args =
+        create_pack_test_args_from_source_path(&output_dir, &source_path, false);
+    wasm_header_args.compile_opts.wasm_header = true;
+    let wasm_header_claims = claim_requested_output_artifacts(&wasm_header_args).unwrap();
+    write_test_meta_config(&wasm_header_args);
+    pack_object_in_config(&wasm_header_args).unwrap();
+    publish_wasm_header_artifact_for_invocation(
+        &OutputArtifactInvocation::start(&wasm_header_args).unwrap(),
+        &wasm_header_args,
+    )
+    .unwrap();
+    wasm_header_claims.release().unwrap();
+
+    assert!(wasm_header_args.get_wasm_header_path().exists());
+    assert_output_artifact_finalized(&wasm_header_args, wasm_header_args.get_wasm_header_path());
+}
+
+#[test]
+fn test_source_snapshot_ignores_the_per_invocation_workspace_path() {
+    let output_dir = TempDir::new().unwrap();
+    let source_path = output_dir.path().join("client.bpf.c");
+    fs::write(&source_path, "int x;").unwrap();
+
+    let first_args = create_pack_test_args_from_source_path(&output_dir, &source_path, false);
+    let second_args = create_pack_test_args_from_source_path(&output_dir, &source_path, false);
+
+    assert_ne!(
+        first_args.get_workspace_directory(),
+        second_args.get_workspace_directory()
+    );
+    assert_eq!(
+        build_output_artifact_owner(&first_args)
+            .unwrap()
+            .source_snapshot,
+        build_output_artifact_owner(&second_args)
+            .unwrap()
+            .source_snapshot,
+        "two runs over unchanged sources must produce one source identity"
+    );
+}
+
+#[test]
 fn test_pack_object_in_config_switches_package_formats_cleanly() {
     let output_dir = TempDir::new().unwrap();
     let args = create_pack_test_args(&output_dir, "client.bpf.c", false);
