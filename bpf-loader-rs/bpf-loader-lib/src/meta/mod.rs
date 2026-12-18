@@ -394,6 +394,7 @@ pub struct BpfSkelDoc {
 #[derive(Deserialize, Serialize, Debug, Clone, PartialEq, Eq)]
 /// Describe a bpf skeleton elf
 pub struct BpfSkeletonMeta {
+    #[serde_as(deserialize_as = "DefaultOnNull")]
     /// Data sections in this elf
     pub data_sections: Vec<DataSectionMeta>,
     #[serde_as(deserialize_as = "DefaultOnNull")]

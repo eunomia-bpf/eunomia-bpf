@@ -138,3 +138,19 @@ fn test_deserialize_meta() {
         type_id: 613
     }));
 }
+
+#[test]
+fn test_deserialize_skel_with_null_lists() {
+    // Packages built by older ecc releases carry `null` instead of `[]` for
+    // an object without data sections, maps or programs.
+    let skel: super::BpfSkeletonMeta = serde_json::from_value(json!({
+        "data_sections": null,
+        "maps": null,
+        "progs": null,
+        "obj_name": "empty"
+    }))
+    .unwrap();
+    assert!(skel.data_sections.is_empty());
+    assert!(skel.maps.is_empty());
+    assert!(skel.progs.is_empty());
+}
