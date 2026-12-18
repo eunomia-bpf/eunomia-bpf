@@ -17,6 +17,7 @@ on:
         - ".github/workflows/ecli-binary.yaml"
         - ".github/workflows/ecc-binary.yml"
         - ".github/workflows/release-coordinator.yml"
+        - ".github/workflows/build-static-bpf-loader-c-wrapper.yml"
   
     pull_request:
       branches: ["*"]
@@ -32,6 +33,7 @@ on:
         - ".github/workflows/ecli-binary.yaml"
         - ".github/workflows/ecc-binary.yml"
         - ".github/workflows/release-coordinator.yml"
+        - ".github/workflows/build-static-bpf-loader-c-wrapper.yml"
 env:
   BUILD_TYPE: Release
   INSTALL_LOCATION: .local

@@ -5,6 +5,8 @@ on:
     branches: [ master ]
   pull_request:
     branches: [ master ]
+  # ecli-binary.yaml calls this to attach libeunomia-x86_64.a to each release
+  workflow_call:
 
 env:
   CARGO_TERM_COLOR: always
@@ -36,8 +38,10 @@ jobs:
         llvm-ar x libz.a
         rm *.a
         llvm-ar q libeunomia.a *.o
+        mv libeunomia.a libeunomia-x86_64.a
 
     - name: Upload build result
       uses: actions/upload-artifact@v4
       with:
-        path: "libeunomia.a"
+        name: libeunomia-x86_64
+        path: "libeunomia-x86_64.a"
