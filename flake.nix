@@ -16,13 +16,6 @@
       (system:
         let
           pkgs = import nixpkgs { inherit system; };
-          # The refreshed Rust locks carry edition-2024 dependencies
-          # (clap_derive 4.6). Build with the pinned toolchain used for ecli so
-          # both crates build with the same toolchain.
-          naersk' = pkgs.callPackage naersk {
-            cargo = ecliRustToolchain;
-            rustc = ecliRustToolchain;
-          };
           version = pkgs.lib.substring 0 8 self.lastModifiedDate or self.lastModified or "19700101";
           meta = with pkgs.lib; {
             homepage = "https://eunomia.dev";
@@ -169,12 +162,26 @@
               '';
               inherit meta;
             };
-            ecc = (with pkgs; naersk'.buildPackage {
+            # Built with the pinned toolchain used for ecli: the Rust locks carry
+            # edition-2024 dependencies (clap_derive 4.6).
+            ecc = (with pkgs; ecliRustPlatform.buildRustPackage {
               pname = "ecc";
               inherit version;
 
-              # slightly different with which in nixpkgs, for using local source
-              src = ./compiler/cmd;
+              # Build from the whole repository: compiler/cmd/Cargo.toml has a
+              # path dependency on ../../bpf-loader-rs/bpf-loader-lib (behind
+              # the optional `builtin-skeleton` feature), and Cargo reads that
+              # manifest even when the feature is off.
+              src = self;
+              cargoRoot = "compiler/cmd";
+              buildAndTestSubdir = "compiler/cmd";
+              cargoLock.lockFile = ./compiler/cmd/Cargo.lock;
+
+              # Same as before: the tests were not run in this build.
+              doCheck = false;
+              # nixpkgs' cargo-auditable cannot parse edition-2024 crates in
+              # this lockfile; naersk did not use it either.
+              auditable = false;
 
               nativeBuildInputs = [
                 pkg-config
@@ -224,7 +231,8 @@
                   --prefix PATH : ${lib.makeBinPath (with llvmPackages; [clang bintools-unwrapped])}
               '';
 
-              inherit meta;
+              # The pinned toolchain carries no meta.platforms for buildRustPackage's default.
+              meta = meta // { platforms = lib.platforms.linux; };
             });
 
             inherit bpftool;

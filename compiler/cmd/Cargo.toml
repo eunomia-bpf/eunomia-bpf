@@ -28,6 +28,12 @@ anyhow = { version = "1.0.71", features = ["backtrace"] }
 clang-sys = { version = "1.4.0", features = ["runtime"] }
 walkdir = "2.3.3"
 sha2 = "0.10"
+bpf-loader-lib = { path = "../../bpf-loader-rs/bpf-loader-lib", optional = true }
+
+[features]
+# Link bpf-loader-lib's skeleton generator for `--skeleton-generator builtin`.
+# It adds libbpf (and with it libelf and zlib) to ecc's link line.
+builtin-skeleton = ["dep:bpf-loader-lib"]
 
 # [target.'cfg(target_arch = "aarch64")'.dependencies.clang-sys]
 # version = "1.4.0"
